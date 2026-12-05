@@ -7,10 +7,6 @@ export const CreateSectionSchema = z.object({
   accessScope: z.enum(["project", "restricted"]).default("project")
 });
 
-// export const UpdateSectionSchema = z.object({
-//   name: z.string()
-// })
-
 export type CreateSectionInput = z.infer<typeof CreateSectionSchema>;
 
 export const UpdateSectionSchema = z

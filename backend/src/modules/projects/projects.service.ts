@@ -104,6 +104,7 @@ export async function getProjectMembersById(projectId: string) {
       id: usersTable.id,
       username: usersTable.username,
       role: sql<"owner">`'owner'`.as("role"),
+      email: usersTable.email,
     }).from(projectsTable).
       innerJoin(usersTable, eq(usersTable.id, projectsTable.ownerUserId),).
       where(eq(projectsTable.id, projectId))
@@ -113,6 +114,7 @@ export async function getProjectMembersById(projectId: string) {
       id: usersTable.id,
       username: usersTable.username,
       role: projectMemberTable.role,
+      email: usersTable.email,
     }).from(projectMemberTable).
       innerJoin(usersTable, eq(usersTable.id, projectMemberTable.userId),
       ).where(eq(projectMemberTable.projectId, projectId))

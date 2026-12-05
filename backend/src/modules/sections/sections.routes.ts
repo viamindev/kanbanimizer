@@ -1,60 +1,58 @@
 import { Router } from "express";
+import { requireAuth } from "@/middleware/auth.middleware";
+import { requireMembership } from "@/middleware/membership.middleware";
 import { requirePermission } from "@/middleware/permissions.middleware";
+import {
+  loadSectionById,
+  requireSectionAccess,
+  requireSectionPermission,
+} from "@/middleware/section.middleware";
+import boardsCollectionRouter from "@/modules/boards/boards.collection.routes";
 import * as sectionsController from "./sections.controller";
-import { loadSection, requireSectionAccess, requireSectionPermission } from "@/middleware/section.middleware";
 
-const sectionRouter = Router({ mergeParams: true });
+const router = Router();
 
-sectionRouter.post(
-  '/',
-  requirePermission("section:create"),
-  sectionsController.createSectionHandler
-)
-
-sectionRouter.post(
-  "/:sectionId/members",
-  loadSection,
-  requireSectionAccess,
-  requirePermission("section:member:add"),
-  sectionsController.addSectionMemberByEmailHandler
-)
-
-sectionRouter.get(
-  "/:sectionId/members",
-  loadSection,
-  requireSectionAccess,
-  requirePermission("section:member:read"),
-  sectionsController.getSectionMembersHandler
-)
-
-sectionRouter.get(
-  '/:sectionId',
-  loadSection,
-  requireSectionAccess,
-  requirePermission('section:read'),
-  sectionsController.getSectionByIdHandler
-)
-
-sectionRouter.get(
-  '/',
-  requirePermission('section:read'),
-  sectionsController.getAllowedProjectSectionsHandler
-)
-
-sectionRouter.patch(
+router.use(
   "/:sectionId",
-  loadSection,
+  requireAuth,
+  loadSectionById,
+  requireMembership((req) => req.section?.projectId),
   requireSectionAccess,
+);
+
+router.get(
+  "/:sectionId",
+  requirePermission("section:read"),
+  sectionsController.getSectionByIdHandler,
+);
+
+router.patch(
+  "/:sectionId",
   requireSectionPermission("section:update"),
-  sectionsController.updateSectionHandler
-)
+  sectionsController.updateSectionHandler,
+);
 
-sectionRouter.delete(
+router.delete(
   "/:sectionId",
-  loadSection,
-  requireSectionAccess,
   requireSectionPermission("section:delete"),
-  sectionsController.deleteSectionHandler
-)
+  sectionsController.deleteSectionHandler,
+);
 
-export default sectionRouter;
+router.get(
+  "/:sectionId/members",
+  requirePermission("section:member:read"),
+  sectionsController.getSectionMembersHandler,
+);
+
+router.post(
+  "/:sectionId/members",
+  requirePermission("section:member:add"),
+  sectionsController.addSectionMemberByEmailHandler,
+);
+
+router.use(
+  "/:sectionId/boards",
+  boardsCollectionRouter,
+);
+
+export default router;

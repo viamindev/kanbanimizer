@@ -5,14 +5,16 @@ import { db } from "@/db/index";
 import { eq, and } from 'drizzle-orm';
 import { ForbiddenError, UnauthorizedError, NotFoundError } from "@/utils/errors";
 
+type ProjectIdSource = | string | ((req: Request) => string | undefined);
 
-export function requireMembership(projectIdParam = "projectId") {
+
+export function requireMembership(source: ProjectIdSource = "projectId") {
   return async (
     req: Request<Record<string, string>>,
     _res: Response,
     next: NextFunction
   ) => {
-    const projectId = req.params[projectIdParam];
+    const projectId = typeof source === "function" ? source(req) : req.params[source];
     if (!projectId) throw new ForbiddenError();
 
     const userId = req.user?.id;
