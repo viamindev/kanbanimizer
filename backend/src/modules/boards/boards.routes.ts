@@ -11,6 +11,13 @@ import * as boardsController from "./boards.controller";
 
 const router = Router();
 
+// router.use(
+//   "/:boardId/move",
+//   requirePermission("board:move"),
+//   requireSectionAccess,
+//   boardsController.moveBoardHandler
+// )
+
 router.use(
   "/:boardId",
   requireAuth,
@@ -18,6 +25,12 @@ router.use(
   requireMembership((req) => req.section?.projectId),
   requireSectionAccess,
 );
+
+router.post(
+  "/:boardId/move",
+  requireBoardPermission("board:update"),
+  boardsController.moveBoardHandler
+)
 
 router.get(
   "/:boardId",

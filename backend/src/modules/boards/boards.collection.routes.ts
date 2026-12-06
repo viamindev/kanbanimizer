@@ -16,4 +16,5 @@ router.post(
   boardsController.createBoardHandler,
 );
 
+
 export default router;

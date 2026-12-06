@@ -1,6 +1,6 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, Outlet, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, currentUser, hasSession, logout } from '@/shared/api/client';
 import './DraftSite.css';
 
@@ -191,7 +191,7 @@ function SectionContent() {
     <Notice error={query.error} />{query.isPending && <p>Загрузка секции…</p>}
     {query.data && <>
       {view === 'overview' && <><div className="workspace-heading"><div><h1>{query.data.name}</h1><p>{query.data.description || 'У этой секции пока нет описания.'}</p></div><span className="scope-label">{query.data.accessScope === 'restricted' ? 'Приватная секция' : 'Общая секция'}</span></div>
-        <SectionBoards sectionId={query.data.id} /></>}
+        <SectionBoards key={query.data.id} sectionId={query.data.id} /></>}
       {view === 'settings' && <><h1>Настройки секции</h1><section className="workspace-form"><Editor key={query.data.id} value={query.data} section onSave={async body => { await api(path, 'PATCH', body); await cache.invalidateQueries({ queryKey: [path] }); }} /><hr /><h2>Удаление секции</h2><DeleteButton path={path} title="Удалить секцию" onDeleted={() => { void cache.invalidateQueries({ queryKey: [`/projects/${query.data.projectId}`, 'sections'] }); navigate(`/projects/${query.data.projectId}`); }} /></section></>}
       {view === 'members' && <><h1>Участники секции</h1>{query.data.accessScope === 'project' && <p className="workspace-description">Доступ наследуется от проекта.</p>}<Members path={query.data.accessScope === 'restricted' ? `${path}/members` : `/projects/${query.data.projectId}/members`} projectId={query.data.projectId} section={query.data.accessScope === 'restricted'} readOnly={query.data.accessScope === 'project'} /></>}
     </>}
@@ -214,15 +214,102 @@ function SectionMembersContent() {
 }
 
 
+type BoardMove = {
+  boardId: string;
+  prevBoardId: string | null;
+  nextBoardId: string | null;
+};
+
+function getDropEdge(event: DragEvent<HTMLLIElement>) {
+  const { top, height } = event.currentTarget.getBoundingClientRect();
+  return event.clientY < top + height / 2 ? 'before' : 'after';
+}
+
 function SectionBoards({ sectionId }: { sectionId: string }) {
   const path = `/sections/${sectionId}/boards`;
   const cache = useQueryClient();
   const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
+  const [draggedBoardId, setDraggedBoardId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
   const query = useQuery({ queryKey: [path], queryFn: () => api<Board[]>(path) });
+  const boards = query.data ?? [];
+  const move = useMutation({
+    mutationFn: ({ boardId, prevBoardId, nextBoardId }: BoardMove) =>
+      api<Board>(`/boards/${boardId}/move`, 'POST', {
+        targetSectionId: sectionId, prevBoardId, nextBoardId,
+      }),
+    onSuccess: (board, { boardId }) => {
+      cache.setQueryData([`/boards/${boardId}`], board);
+      return cache.invalidateQueries({ queryKey: [path] });
+    },
+  });
+
+  function startDrag(event: DragEvent<HTMLSpanElement>, boardId: string) {
+    if (move.isPending) {
+      event.preventDefault();
+      return;
+    }
+
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', boardId);
+    setDraggedBoardId(boardId);
+  }
+
+  function endDrag() {
+    setDraggedBoardId(null);
+    setDropTarget(null);
+  }
+
+  function highlightDropTarget(event: DragEvent, target: string) {
+    if (!draggedBoardId || move.isPending) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    setDropTarget(target);
+  }
+
+  function leaveDropTarget(event: DragEvent) {
+    if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
+    setDropTarget(null);
+  }
+
+  function dropOnBoard(event: DragEvent<HTMLLIElement>, index: number) {
+    if (!draggedBoardId || move.isPending) return;
+    event.preventDefault();
+    const sourceIndex = boards.findIndex(board => board.id === draggedBoardId);
+    const slot = getDropEdge(event) === 'before' ? index : index + 1;
+    const newIndex = sourceIndex < slot ? slot - 1 : slot;
+    endDrag();
+
+    if (sourceIndex < 0 || sourceIndex === newIndex) return;
+    const otherBoards = boards.filter(board => board.id !== draggedBoardId);
+    move.mutate({
+      boardId: draggedBoardId,
+      prevBoardId: otherBoards[newIndex - 1]?.id ?? null,
+      nextBoardId: otherBoards[newIndex]?.id ?? null,
+    });
+  }
+
   return <section><div className="workspace-heading"><h2>Доски</h2><button className="primary" onClick={() => setCreating(!creating)} aria-expanded={creating}>{creating ? 'Отмена' : 'Создать доску'}</button></div>
     <Notice error={query.error} />{query.isPending && <p>Загрузка досок…</p>}
-    <ul className="section-list">{query.data?.map(board => <li key={board.id}><Link to={`/boards/${board.id}`}><div><strong>{board.name}</strong><p>{board.description || 'Без описания'}</p></div><span className={`scope-label ${board.isCompleted ? 'status-completed' : 'status-active'}`}>{board.isCompleted ? 'Завершена' : 'В работе'}</span><span aria-hidden="true">→</span></Link></li>)}</ul>
+    <Notice error={move.error} />
+    {move.isPending && <p role="status">Перемещение доски…</p>}
+    {move.isSuccess && <p className="success-message" role="status">Доска перемещена</p>}
+    <ul className="section-list">{boards.map((board, index) => <li
+      key={board.id}
+      className="board-list-item"
+      data-dragging={draggedBoardId === board.id || undefined}
+      data-drop-edge={dropTarget === `${board.id}:before` ? 'before' : dropTarget === `${board.id}:after` ? 'after' : undefined}
+      onDragOver={event => highlightDropTarget(event, `${board.id}:${getDropEdge(event)}`)}
+      onDragLeave={leaveDropTarget}
+      onDrop={event => dropOnBoard(event, index)}
+    >
+      <div className="board-list-heading">
+        <span className="board-drag-handle" title="Перетащи доску" aria-hidden="true" draggable={!move.isPending}
+          onDragStart={event => startDrag(event, board.id)} onDragEnd={endDrag}>⠿</span>
+        <Link draggable={false} to={`/boards/${board.id}`}><div><strong>{board.name}</strong><p>{board.description || 'Без описания'}</p></div><span className={`scope-label ${board.isCompleted ? 'status-completed' : 'status-active'}`}>{board.isCompleted ? 'Завершена' : 'В работе'}</span><span aria-hidden="true">→</span></Link>
+      </div>
+    </li>)}</ul>
     {query.data?.length === 0 && <p>Досок пока нет. Создай первую.</p>}
     {creating && <section className="workspace-form"><h3>Новая доска</h3><Editor onSave={async body => {
       const board = await api<Board>(path, 'POST', body);

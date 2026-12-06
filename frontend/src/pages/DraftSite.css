@@ -86,6 +86,32 @@ label small { font-size: 12px; font-weight: 400; }
 .section-list a { padding: 19px 18px; border-radius: 0; }
 .section-list strong { font-weight: 600; }
 .section-list p { max-width: 60ch; }
+.board-list-item { position: relative; }
+.board-list-item[data-dragging] { background: #f3f5f9; }
+.board-list-item[data-drop-edge]::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  height: 3px;
+  background: #2459b5;
+  pointer-events: none;
+  z-index: 1;
+}
+.board-list-item[data-drop-edge="before"]::after { top: 0; }
+.board-list-item[data-drop-edge="after"]::after { bottom: 0; }
+.board-list-heading { display: flex; align-items: center; padding-inline-start: 8px; }
+.board-list-heading > a { flex: 1; min-width: 0; padding-inline-start: 8px; }
+.board-drag-handle {
+  flex: 0 0 32px;
+  padding-block: 8px;
+  color: #4a576b;
+  font-size: 22px;
+  text-align: center;
+  user-select: none;
+  cursor: grab;
+}
+.board-drag-handle:active { cursor: grabbing; }
+.board-drag-handle[draggable="false"] { cursor: not-allowed; }
 .project-list { background: white; }
 .open-label { flex-shrink: 0; font-size: 13px; color: #2459b5; }
 .scope-label { font-weight: 550; line-height: 1.5; }

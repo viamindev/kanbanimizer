@@ -19,6 +19,7 @@ export type Action =
   | "board:create"
   | "board:update"
   | "board:delete"
+  | "board:move"
   | "card:read"
   | "card:create"
   | "card:update"
@@ -64,6 +65,7 @@ export function can(
       case "section:delete":
       case "board:update":
       case "board:delete":
+      case "board:move":
         return (
           context.userId !== undefined &&
           context.resourceCreatedBy !== undefined &&

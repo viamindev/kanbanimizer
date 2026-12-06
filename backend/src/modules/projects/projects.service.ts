@@ -99,7 +99,7 @@ export async function deleteProject(projectId: string) {
 }
 
 export async function getProjectMembersById(projectId: string) {
-  const [ownerRows, members] = await db.batch([
+  const [ownerRows, members] = await Promise.all([
     db.select({
       id: usersTable.id,
       username: usersTable.username,

@@ -1,0 +1,1 @@
+ALTER TABLE "board_column_cards" RENAME TO "cards";
