@@ -2,10 +2,6 @@ import type { Request, Response } from "express";
 import { NotFoundError, UnauthorizedError } from "@/utils/errors";
 import { CreateBoardSchema, UpdateBoardSchema, MoveBoardSchema } from "./boards.schema";
 import * as boardsService from "./boards.service";
-import { db } from "@/db";
-import { sectionsTable } from "@/db/schema/sections";
-import { eq } from "drizzle-orm";
-import { assertSectionAccess } from "@/middleware/section.middleware";
 
 function getLoadedSection(req: Request) {
   if (!req.section) throw new NotFoundError("Section not found");
@@ -44,19 +40,10 @@ export async function moveBoardHandler(
   req: Request,
   res: Response
 ) {
-  const { id: boardId } = getLoadedBoard(req);
-  // const { targetSectionId, prevBoardId, nextBoardId } = MoveBoardSchema.parse(req.body);
-  const input = MoveBoardSchema.parse(req.body);
+  const { id: boardId, sectionId } = getLoadedBoard(req);
+  const input = MoveBoardSchema.parse(req.params);
 
-  const [targetSection] = await db
-    .select()
-    .from(sectionsTable)
-    .where(eq(sectionsTable.id, input.targetSectionId))
-    .limit(1)
-
-  await assertSectionAccess(req, targetSection);
-
-  const board = await boardsService.moveBoard({boardId, ...input});
+  const board = await boardsService.moveBoard({ boardId, sectionId, ...input });
 
   return res.status(200).json({
     message: "Board move successfully",
@@ -147,4 +134,17 @@ export async function toggleBoardCompletedHandler(
     message: "Board completion toggled",
     data: board,
   });
+}
+
+export async function getBoardContentHandler(
+  req: Request,
+  res: Response
+) {
+  const board = getLoadedBoard(req);
+  const columns = await boardsService.getBoardContent(board.id);
+
+  return res.status(200).json({
+    message: "Board content retvieved successfully",
+    data: { board, columns }
+  })
 }

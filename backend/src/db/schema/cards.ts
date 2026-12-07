@@ -1,23 +1,24 @@
-import { pgTable, text, timestamp, uuid, index, pgEnum, doublePrecision } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, uuid, index, doublePrecision } from "drizzle-orm/pg-core";
 import { usersTable } from "./users";
+import { columnsTable } from "./columns";
 
-export const statusEnum = pgEnum(
-  "status",
-  ["todo", "in progress", "in review", "done"],
-)
 
-export const cards = pgTable(
+export const cardsTable = pgTable(
     "cards",
     {
         id: uuid("id").defaultRandom().primaryKey(),
-        status: statusEnum("status").default("todo").notNull(),
-        title: text("name").default("Card title").notNull(),
-        description: text("description"),
+        columnId: uuid("column_id")
+            .notNull()
+            .references(() => columnsTable.id, {
+                onDelete: "cascade"
+            }),
+        title: text("name").default("Title").notNull(),
+        description: text("description").default("Description..."),
         createdByUserId: uuid("created_by_user_id")
-                    .notNull()
-                    .references(() => usersTable.id, {
-                        onDelete: "restrict"
-                    }),
+            .notNull()
+            .references(() => usersTable.id, {
+                onDelete: "restrict"
+            }),
         createdAt:
             timestamp("created_at", {
                 withTimezone: true,
@@ -31,16 +32,15 @@ export const cards = pgTable(
                     withTimezone: true,
                     mode: "date",
                 }).
-                    defaultNow().
-                    notNull().
-                    $onUpdate(() => new Date()),
+                defaultNow().
+                notNull().
+                $onUpdate(() => new Date()),
 
         position: doublePrecision("position").notNull().default(1000),
         backgroundColor: text("background_color").notNull().default("#FFFFFF"),
         textColor: text("text_color").notNull().default("#000000"),
-        icon: text("icon_path")
     },
     (table) => [
-        index("cards_column_position_idx").on(table.position)
+        index("cards_column_position_idx").on(table.columnId, table.position)
     ],
 )

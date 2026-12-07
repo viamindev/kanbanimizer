@@ -1,6 +1,8 @@
 import { db } from "@/db"
 import { asc, eq, and, sql, max, inArray } from "drizzle-orm"
 import { boardsTable } from "@/db/schema/boards"
+import { columnsTable } from "@/db/schema/columns";
+import { cardsTable } from "@/db/schema/cards";
 
 const POSITION_STEP = 1000.0;
 const POSITION_MIN_DIFF = 1e-9;
@@ -17,7 +19,7 @@ type BoardInputCreate = {
 
 type MoveBoardInput = {
     boardId: string,
-    targetSectionId: string,
+    sectionId: string,
     prevBoardId?: string | null,
     nextBoardId?: string | null
 }
@@ -40,7 +42,7 @@ type DeleteBoardInput = {
     sectionId: string
 }
 
-type getBoardByIdInput = {
+type GetBoardByIdInput = {
     sectionId: string,
     boardId: string
 }
@@ -62,7 +64,7 @@ export async function createBoard({
 
         const nextPosition = (row?.maxPos ?? 0) + POSITION_STEP;
 
-        const [board] = await tx
+        const [boardInput] = await tx
             .insert(boardsTable)
             .values({
                 sectionId,
@@ -75,13 +77,13 @@ export async function createBoard({
                 icon
             })
             .returning();
-        return board;
+        return boardInput;
     })
 }
 
 export async function moveBoard({
     boardId,
-    targetSectionId,
+    sectionId,
     prevBoardId,
     nextBoardId
 }: MoveBoardInput) {
@@ -99,7 +101,7 @@ export async function moveBoard({
             const [nextBoard] = await tx
                 .select({ position: boardsTable.position })
                 .from(boardsTable)
-                .where(and(eq(boardsTable.id, nextBoardId), eq(boardsTable.sectionId, targetSectionId)));
+                .where(and(eq(boardsTable.id, nextBoardId), eq(boardsTable.sectionId, sectionId)));
 
             if (!nextBoard) throw new Error("Next board not found");
 
@@ -111,7 +113,7 @@ export async function moveBoard({
             const [prevBoard] = await tx
                 .select({ position: boardsTable.position })
                 .from(boardsTable)
-                .where(and(eq(boardsTable.id, prevBoardId), eq(boardsTable.sectionId, targetSectionId)));
+                .where(and(eq(boardsTable.id, prevBoardId), eq(boardsTable.sectionId, sectionId)));
 
             if (!prevBoard) throw new Error("Prev board not found");
 
@@ -123,7 +125,7 @@ export async function moveBoard({
                 .select({ id: boardsTable.id, position: boardsTable.position })
                 .from(boardsTable)
                 .where(and(inArray(boardsTable.id, [prevBoardId!, nextBoardId!]),
-                    eq(boardsTable.sectionId, targetSectionId)
+                    eq(boardsTable.sectionId, sectionId)
                 ));
 
             const prevBoard = neighbors.find((b) => b.id === prevBoardId);
@@ -142,11 +144,8 @@ export async function moveBoard({
 
         const [updatedBoard] = await tx
             .update(boardsTable)
-            .set({
-                sectionId: targetSectionId,
-                position: newPosition,
-            })
-            .where(eq(boardsTable.id, boardId))
+            .set({ position: newPosition })
+            .where(and(eq(boardsTable.id, boardId), eq(boardsTable.sectionId, sectionId)))
             .returning()
 
         if (!updatedBoard) throw new Error("Board not found");
@@ -157,7 +156,7 @@ export async function moveBoard({
                     WITH ranked AS (
                     SELECT id, ROW_NUMBER() OVER (ORDER BY position ASC, id ASC) * ${POSITION_STEP} AS new_pos 
                     FROM ${boardsTable}
-                    WHERE ${boardsTable.sectionId} = ${targetSectionId}
+                    WHERE ${boardsTable.sectionId} = ${sectionId}
                 )
                 UPDATE ${boardsTable}
                 SET position = ranked.new_pos
@@ -170,7 +169,7 @@ export async function moveBoard({
             .select()
             .from(boardsTable)
             .where(eq(boardsTable.id, boardId))
-        
+
         return rebalancedBoard
     })
 }
@@ -216,7 +215,7 @@ export async function toggleBoardCompleted({
     boardId: string,
     sectionId: string
 }) {
-    const [board] = await db
+    const [boardInput] = await db
         .update(boardsTable)
         .set({ isCompleted: sql`NOT ${boardsTable.isCompleted}` })
         .where(
@@ -227,12 +226,12 @@ export async function toggleBoardCompleted({
         )
         .returning()
 
-    return board;
+    return boardInput;
 }
 
-export async function getBoardById({ boardId, sectionId }: getBoardByIdInput) {
+export async function getBoardById({ boardId, sectionId }: GetBoardByIdInput) {
 
-    const [board] = await db
+    const [boardInput] = await db
         .select()
         .from(boardsTable)
         .where(
@@ -242,5 +241,33 @@ export async function getBoardById({ boardId, sectionId }: getBoardByIdInput) {
             )
         )
 
-    return board
+    return boardInput;
+}
+
+export async function getBoardContent(boardId: string) {
+    const columns = await db
+        .select()
+        .from(columnsTable)
+        .where(eq(columnsTable.boardId, boardId))
+        .orderBy(asc(columnsTable.position))
+
+    if (columns.length === 0) return [];
+
+    const boardCards = await db
+        .select()
+        .from(cardsTable)
+        .where(inArray(cardsTable.columnId, columns.map((c) => c.id)))
+        .orderBy(asc(cardsTable.position));
+
+    const byColumn = new Map<string, typeof boardCards>();
+
+    for (const card of boardCards) {
+        const list = byColumn.get(card.columnId);
+        if (list) list.push(card);
+        else byColumn.set(card.columnId, [card])
+    }
+
+    return columns.map((column) =>
+        Object.assign(column, { cards: byColumn.get(column.id) ?? [] })
+    )
 }

@@ -20,7 +20,6 @@ export const UpdateBoardSchema = z.object({
 );
 
 export const MoveBoardSchema = z.object({
-    targetSectionId: z.uuid(),
     prevBoardId: z.uuid().nullish(),
     nextBoardId: z.uuid().nullish()
 })

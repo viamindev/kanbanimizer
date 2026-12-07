@@ -1,11 +1,19 @@
-#env
+# env
 .env
+.env.*
 .env.test
-.env.example
+!.env.example
 
-#docs
+# deps
+node_modules/
+
+# build
+*.tsbuildinfo
+dist/
+
+# tests
+coverage/
+
+# docs
 TODO.md
 ARCHITECTURE.md
-
-#build
-node_modules/
