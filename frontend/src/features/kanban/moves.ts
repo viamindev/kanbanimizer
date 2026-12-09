@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { api } from '@/shared/api/client';
+import { api, currentUser } from '@/shared/api/client';
 import { keys } from '@/shared/api/keys';
 import type { BoardContent, Card, ColumnWithCards } from '@/shared/api/types';
 import { describeError } from '@/shared/lib/errors';
@@ -20,8 +20,8 @@ export function useKanbanMoves(boardId: string) {
   const request = useMutation({
     mutationKey,
     scope: { id: `board-${boardId}` },
-    mutationFn: ({ path, body }: { path: string; body: unknown; previous: BoardContent }) =>
-      api(`/boards/${boardId}${path}`, 'POST', body),
+    mutationFn: ({ path, body, method = 'POST' }: { path: string; body: unknown; previous: BoardContent; method?: string }) =>
+      api(`/boards/${boardId}${path}`, method, body),
     onError: (error, { previous }) => {
       cache.setQueryData(key, previous);
       toast.error(describeError(error));
@@ -65,17 +65,31 @@ export function useKanbanMoves(boardId: string) {
     if (cache.isMutating({ mutationKey }) === 1) return cache.invalidateQueries({ queryKey: key });
   }
 
-  async function apply(columns: ColumnWithCards[], path: string, body: unknown) {
+  async function apply(columns: ColumnWithCards[], path: string, body: unknown, method?: string) {
     await cache.cancelQueries({ queryKey: key });
     const previous = cache.getQueryData<BoardContent>(key);
     if (!previous) return;
     cache.setQueryData<BoardContent>(key, { ...previous, columns });
-    request.mutate({ path, body, previous });
+    request.mutate({ path, body, previous, method });
   }
 
   return {
     remove: (cardId: string) => removal.mutateAsync(cardId),
     update: (cardId: string, changes: CardChanges) => edit.mutateAsync({ cardId, changes }),
+    /** Взять карточку себе или отказаться от неё. Кэш меняем сразу, при ошибке откатываем. */
+    async assign(columns: ColumnWithCards[], cardId: string, join: boolean) {
+      const me = currentUser();
+      if (!me?.id) return;
+      const self = { id: me.id, username: me.username };
+      const next = columns.map((column) => ({
+        ...column,
+        cards: column.cards.map((card) => card.id !== cardId ? card : {
+          ...card,
+          assignees: join ? [...card.assignees.filter((user) => user.id !== self.id), self] : card.assignees.filter((user) => user.id !== self.id),
+        }),
+      }));
+      await apply(next, `/cards/${cardId}/assign`, undefined, join ? 'POST' : 'DELETE');
+    },
     async card(columns: ColumnWithCards[], cardId: string, columnId: string, index: number) {
       const source = findColumn(columns, cardId);
       const target = findColumn(columns, columnId);

@@ -10,6 +10,7 @@ import { GripVertical, TextAlignStart } from 'lucide-react';
 import type { BoardContent, Card, ColumnWithCards } from '@/shared/api/types';
 import { plural } from '@/shared/lib/plural';
 import { Button } from '@/shared/ui/button';
+import { AssigneeStack } from './assignees';
 import { CardDialog } from './CardDialog';
 import { AddCard, AddColumn } from './composers';
 import { dndAccessibility, useDndSensors } from './dnd';
@@ -141,6 +142,7 @@ export function Kanban({ content, canEdit, canEditCards }: { content: BoardConte
       canEdit={canEditCards}
       onClose={() => setOpenCardId(null)}
       onUpdate={moves.update}
+      onAssign={(cardId, join) => void moves.assign(content.columns, cardId, join)}
       onDelete={moves.remove}
       onMove={(cardId, columnId) => {
         const target = content.columns.find((column) => column.id === columnId);
@@ -210,6 +212,9 @@ function CardFace({ card, className, ...props }: { card: Card } & ComponentProps
   return <button type="button" style={cardColors(card)} {...props}
     className={cn('grid w-full gap-1.5 rounded-lg border bg-card p-3 text-left text-sm text-card-foreground shadow-xs transition-[border-color,box-shadow] outline-none select-none hover:border-foreground/30 focus-visible:ring-[3px] focus-visible:ring-ring/50', className)}>
     <span className="leading-snug wrap-anywhere">{card.name}</span>
-    {card.description && <TextAlignStart className="size-4 opacity-60" aria-label="Есть описание" />}
+    {(card.description || card.assignees.length > 0) && <span className="flex min-h-6 items-center justify-between gap-2">
+      {card.description ? <TextAlignStart className="size-4 opacity-60" aria-label="Есть описание" /> : <span />}
+      <AssigneeStack assignees={card.assignees} />
+    </span>}
   </button>;
 }

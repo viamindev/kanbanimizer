@@ -22,4 +22,16 @@ router.patch(
   cardsController.updateCardHandler,
 );
 
+router.post(
+    "/:cardId/assign",
+    requirePermission("card:update"),
+    cardsController.assignUserHandler
+)
+
+router.delete(
+    "/:cardId/assign",
+    requirePermission("card:update"),
+    cardsController.unassignUserHandler
+)
+
 export default router;

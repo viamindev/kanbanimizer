@@ -3,6 +3,7 @@ import { and, eq, inArray, max, sql } from "drizzle-orm";
 import { cardsTable } from "@/db/schema/cards";
 import { columnsTable } from "@/db/schema/columns";
 import { NotFoundError } from "@/utils/errors";
+import { cardMembersTable } from "@/db/schema/cardMembers";
 
 const POSITION_STEP = 1000.0;
 const POSITION_MIN_DIFF = 1e-9;
@@ -39,6 +40,12 @@ type UpdateCardInput = {
         name?: string,
         description?: string | null
     }
+}
+
+type AssignUserInput = {
+    boardId: string,
+    cardId: string
+    userId: string,
 }
 
 async function assertColumnInBoard(tx: Tx, columnId: string, boardId: string) {
@@ -193,6 +200,50 @@ export async function updateCard({
             )
         )
         .returning()
-    
+
     return updatedCard;
+}
+
+export async function assignUser({
+    boardId,
+    cardId,
+    userId
+}: AssignUserInput) {
+    const [card] = await db
+        .select({ id: cardsTable.id })
+        .from(cardsTable)
+        .innerJoin(columnsTable, eq(columnsTable.id, cardsTable.columnId))
+        .where(and(eq(cardsTable.id, cardId), eq(columnsTable.boardId, boardId)));
+
+    if (!card) throw new NotFoundError("Card not found");
+
+    await db
+        .insert(cardMembersTable)
+        .values({ cardId, userId })
+        .onConflictDoNothing();
+
+    return { cardId, userId };
+}
+
+export async function unassignUser({
+    boardId,
+    cardId,
+    userId
+}: AssignUserInput) {
+    const [card] = await db
+        .select({ id: cardsTable.id })
+        .from(cardsTable)
+        .innerJoin(columnsTable, eq(columnsTable.id, cardsTable.columnId))
+        .where(and(eq(cardsTable.id, cardId), eq(columnsTable.boardId, boardId)));
+
+    if (!card) throw new NotFoundError("Card not found");
+
+    await db
+        .delete(cardMembersTable)
+        .where(and(
+            eq(cardMembersTable.cardId, cardId),
+            eq(cardMembersTable.userId, userId),
+        ));
+
+    return { cardId, userId };
 }

@@ -3,6 +3,8 @@ import { asc, eq, and, sql, max, inArray } from "drizzle-orm"
 import { boardsTable } from "@/db/schema/boards"
 import { columnsTable } from "@/db/schema/columns";
 import { cardsTable } from "@/db/schema/cards";
+import { cardMembersTable } from "@/db/schema/cardMembers";
+import { usersTable } from "@/db/schema/users";
 
 const POSITION_STEP = 1000.0;
 const POSITION_MIN_DIFF = 1e-9;
@@ -46,6 +48,8 @@ type GetBoardByIdInput = {
     sectionId: string,
     boardId: string
 }
+
+type Assignee = { id: string, username: string }
 
 export async function createBoard({
     sectionId,
@@ -245,8 +249,8 @@ export async function getBoardById({ boardId, sectionId }: GetBoardByIdInput) {
 }
 
 export async function getBoardContent(boardId: string) {
-    
-    const [columns, rows] = await Promise.all([
+
+    const [columns, rows, assignees] = await Promise.all([
         db.select()
             .from(columnsTable)
             .where(eq(columnsTable.boardId, boardId))
@@ -256,16 +260,32 @@ export async function getBoardContent(boardId: string) {
             .innerJoin(columnsTable, eq(columnsTable.id, cardsTable.columnId))
             .where(eq(columnsTable.boardId, boardId))
             .orderBy(asc(cardsTable.position), asc(cardsTable.id)),
+        db.select({
+            cardId: cardMembersTable.cardId,
+            id: usersTable.id,
+            username: usersTable.username
+        })
+            .from(cardMembersTable)
+            .innerJoin(cardsTable, eq(cardsTable.id, cardMembersTable.cardId))
+            .innerJoin(columnsTable, eq(columnsTable.id, cardsTable.columnId))
+            .innerJoin(usersTable, eq(usersTable.id, cardMembersTable.userId))
+            .where(eq(columnsTable.boardId, boardId))
+            .orderBy(asc(cardMembersTable.assignedAt)),
     ]);
 
-    const boardCards = rows.map((row) => row.card);
+    const byCard = new Map<string, Assignee[]>();
+    for (const { cardId, ...user } of assignees) {
+        const list = byCard.get(cardId);
+        if (list) list.push(user);
+        else byCard.set(cardId, [user]);
+    }
 
-    const byColumn = new Map<string, typeof boardCards>();
-
-    for (const card of boardCards) {
+    const byColumn = new Map<string, (typeof rows[number]["card"] & { assignees: Assignee[] })[]>();
+    for (const { card } of rows) {
+        const withAssignees = { ...card, assignees: byCard.get(card.id) ?? [] };
         const list = byColumn.get(card.columnId);
-        if (list) list.push(card);
-        else byColumn.set(card.columnId, [card])
+        if (list) list.push(withAssignees);
+        else byColumn.set(card.columnId, [withAssignees]);
     }
 
     return columns.map((column) =>

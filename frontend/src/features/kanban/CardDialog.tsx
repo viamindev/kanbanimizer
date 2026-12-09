@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type KeyboardEvent } from 'react';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Pencil, Trash2, UserMinus, UserPlus } from 'lucide-react';
+import { currentUser } from '@/shared/api/client';
 import type { Card, ColumnWithCards } from '@/shared/api/types';
 import { Button } from '@/shared/ui/button';
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog';
@@ -8,6 +9,7 @@ import { Label } from '@/shared/ui/label';
 import { ErrorAlert } from '@/shared/ui/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { Textarea } from '@/shared/ui/textarea';
+import { AssigneeList } from './assignees';
 import type { CardChanges } from './moves';
 
 type Props = {
@@ -17,6 +19,7 @@ type Props = {
   onClose: () => void;
   onMove: (cardId: string, columnId: string) => void;
   onUpdate: (cardId: string, changes: CardChanges) => Promise<unknown>;
+  onAssign: (cardId: string, join: boolean) => void;
   onDelete: (cardId: string) => Promise<unknown>;
 };
 
@@ -32,11 +35,13 @@ export function CardDialog({ card, onClose, ...props }: Props) {
   </Dialog>;
 }
 
-function CardBody({ card, columns, canEdit, onMove, onUpdate, onDelete }: Omit<Props, 'card' | 'onClose'> & { card: Card }) {
+function CardBody({ card, columns, canEdit, onMove, onUpdate, onAssign, onDelete }: Omit<Props, 'card' | 'onClose'> & { card: Card }) {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const meId = currentUser()?.id;
+  const isMine = card.assignees.some((user) => user.id === meId);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -103,6 +108,15 @@ function CardBody({ card, columns, canEdit, onMove, onUpdate, onDelete }: Omit<P
           </SelectItem>)}
         </SelectContent>
       </Select>
+    </div>
+    <div className="grid gap-2">
+      <div className="flex min-h-8 items-center justify-between gap-2">
+        <h3 className="text-sm font-medium">Исполнители</h3>
+        {canEdit && (isMine
+          ? <Button size="sm" variant="ghost" onClick={() => onAssign(card.id, false)}><UserMinus /> Отказаться</Button>
+          : <Button size="sm" variant="outline" onClick={() => onAssign(card.id, true)}><UserPlus /> Взять себе</Button>)}
+      </div>
+      <AssigneeList assignees={card.assignees} meId={meId} />
     </div>
     <div className="grid gap-2 text-sm">
       <h3 className="font-medium">Описание</h3>

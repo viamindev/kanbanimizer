@@ -28,6 +28,8 @@ export type Board = {
   position: number;
 };
 
+export type Assignee = { id: string; username: string };
+
 export type Card = {
   id: string;
   columnId: string;
@@ -36,6 +38,7 @@ export type Card = {
   position: number;
   backgroundColor: string;
   textColor: string;
+  assignees: Assignee[];
 };
 
 export type Column = {

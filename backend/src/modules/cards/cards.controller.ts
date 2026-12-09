@@ -82,3 +82,37 @@ export async function updateCardHandler(req: Request, res: Response) {
         data: card
     })
 }
+
+export async function assignUserHandler(req: Request, res: Response) {
+    const userId = req.user?.id;
+    if(!userId) throw new UnauthorizedError();
+
+    const boardId = req.board?.id;
+    if (!boardId) throw new NotFoundError("Board not found");
+
+    const cardId = z.uuid().parse(req.params.cardId);
+
+    const cardMember = await cardsService.assignUser({ boardId, cardId, userId});
+
+    return res.status(200).json({
+        message: "User assigned successfully",
+        data: cardMember
+    })
+}
+
+export async function unassignUserHandler(req: Request, res: Response) {
+    const userId = req.user?.id;
+    if (!userId) throw new UnauthorizedError();
+
+    const boardId = req.board?.id;
+    if (!boardId) throw new NotFoundError("Board not found");
+
+    const cardId = z.uuid().parse(req.params.cardId);
+
+    const result = await cardsService.unassignUser({ boardId, cardId, userId });
+
+    return res.status(200).json({
+        message: "User unassigned sucessfully",
+        data: result
+    })
+}
