@@ -2,9 +2,11 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api } from '@/shared/api/client';
 import { keys } from '@/shared/api/keys';
-import type { BoardContent, ColumnWithCards } from '@/shared/api/types';
+import type { BoardContent, Card, ColumnWithCards } from '@/shared/api/types';
 import { describeError } from '@/shared/lib/errors';
 import { findColumn, moveCard, moveItem, neighbors } from './model';
+
+export type CardChanges = { name: string; description: string | null };
 
 /**
  * Перемещение колонок и карточек: сначала меняем кэш, потом шлём запрос.
@@ -24,11 +26,44 @@ export function useKanbanMoves(boardId: string) {
       cache.setQueryData(key, previous);
       toast.error(describeError(error));
     },
-    onSettled: () => {
-      // Обновляем с сервера только после последнего запроса в очереди, иначе карточки «прыгают».
-      if (cache.isMutating({ mutationKey }) === 1) return cache.invalidateQueries({ queryKey: key });
-    },
+    onSettled: syncWhenIdle,
   });
+
+  // Удаление идёт в той же очереди, чтобы не обогнать перемещение этой же карточки.
+  const removal = useMutation({
+    mutationKey,
+    scope: { id: `board-${boardId}` },
+    mutationFn: (cardId: string) => api(`/boards/${boardId}/cards/${cardId}`, 'DELETE'),
+    onSuccess: (_data, cardId) => {
+      cache.setQueryData<BoardContent>(key, (old) => old && {
+        ...old,
+        columns: old.columns.map((column) => ({ ...column, cards: column.cards.filter((card) => card.id !== cardId) })),
+      });
+    },
+    onSettled: syncWhenIdle,
+  });
+
+  const edit = useMutation({
+    mutationKey,
+    scope: { id: `board-${boardId}` },
+    mutationFn: ({ cardId, changes }: { cardId: string; changes: CardChanges }) =>
+      api<Card>(`/boards/${boardId}/cards/${cardId}`, 'PATCH', changes),
+    onSuccess: (updated) => {
+      cache.setQueryData<BoardContent>(key, (old) => old && {
+        ...old,
+        columns: old.columns.map((column) => ({
+          ...column,
+          cards: column.cards.map((card) => card.id === updated.id ? { ...card, name: updated.name, description: updated.description } : card),
+        })),
+      });
+    },
+    onSettled: syncWhenIdle,
+  });
+
+  /** Обновляем с сервера только после последнего запроса в очереди, иначе карточки «прыгают». */
+  function syncWhenIdle() {
+    if (cache.isMutating({ mutationKey }) === 1) return cache.invalidateQueries({ queryKey: key });
+  }
 
   async function apply(columns: ColumnWithCards[], path: string, body: unknown) {
     await cache.cancelQueries({ queryKey: key });
@@ -39,6 +74,8 @@ export function useKanbanMoves(boardId: string) {
   }
 
   return {
+    remove: (cardId: string) => removal.mutateAsync(cardId),
+    update: (cardId: string, changes: CardChanges) => edit.mutateAsync({ cardId, changes }),
     async card(columns: ColumnWithCards[], cardId: string, columnId: string, index: number) {
       const source = findColumn(columns, cardId);
       const target = findColumn(columns, columnId);

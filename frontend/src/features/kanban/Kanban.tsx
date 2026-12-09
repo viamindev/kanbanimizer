@@ -16,7 +16,8 @@ import { dndAccessibility, useDndSensors } from './dnd';
 import { findColumn, moveCard, moveItem } from './model';
 import { useKanbanMoves } from './moves';
 
-export function Kanban({ content, canEdit }: { content: BoardContent; canEdit: boolean }) {
+/** canEdit — колонки (только автор доски и владелец), canEditCards — карточки (ещё и участники). */
+export function Kanban({ content, canEdit, canEditCards }: { content: BoardContent; canEdit: boolean; canEditCards: boolean }) {
   const boardId = content.board.id;
   const moves = useKanbanMoves(boardId);
   const sensors = useDndSensors();
@@ -104,7 +105,7 @@ export function Kanban({ content, canEdit }: { content: BoardContent; canEdit: b
   }
 
   const nameOf = (id: string | number) =>
-    allCards.find((card) => card.id === id)?.title ?? columns.find((column) => column.id === id)?.name;
+    allCards.find((card) => card.id === id)?.name ?? columns.find((column) => column.id === id)?.name;
 
   return <>
     <DndContext
@@ -120,7 +121,7 @@ export function Kanban({ content, canEdit }: { content: BoardContent; canEdit: b
       <div className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden">
         <ol aria-label="Колонки" className="flex h-full w-max items-start gap-3 p-4">
           <SortableContext items={columns} strategy={horizontalListSortingStrategy}>
-            {columns.map((column) => <Column key={column.id} column={column} boardId={boardId} canEdit={canEdit} onOpenCard={setOpenCardId} />)}
+            {columns.map((column) => <Column key={column.id} column={column} boardId={boardId} canEdit={canEdit} canEditCards={canEditCards} onOpenCard={setOpenCardId} />)}
           </SortableContext>
           {canEdit && <li className="w-[min(18rem,82vw)] shrink-0"><AddColumn boardId={boardId} /></li>}
           {!canEdit && columns.length === 0 && <li className="text-sm text-muted-foreground">На доске пока нет колонок.</li>}
@@ -137,8 +138,10 @@ export function Kanban({ content, canEdit }: { content: BoardContent; canEdit: b
     <CardDialog
       card={openCard}
       columns={content.columns}
-      canEdit={canEdit}
+      canEdit={canEditCards}
       onClose={() => setOpenCardId(null)}
+      onUpdate={moves.update}
+      onDelete={moves.remove}
       onMove={(cardId, columnId) => {
         const target = content.columns.find((column) => column.id === columnId);
         void moves.card(content.columns, cardId, columnId, target?.cards.length ?? 0);
@@ -160,15 +163,17 @@ function ColumnTitle({ column }: { column: ColumnWithCards }) {
   </h2>;
 }
 
-function Column({ column, boardId, canEdit, onOpenCard }: {
+function Column({ column, boardId, canEdit, canEditCards, onOpenCard }: {
   column: ColumnWithCards;
   boardId: string;
   canEdit: boolean;
+  canEditCards: boolean;
   onOpenCard: (cardId: string) => void;
 }) {
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
     id: column.id,
-    disabled: !canEdit,
+    // Двигать колонку нельзя, но бросать в неё карточки можно
+    disabled: { draggable: !canEdit, droppable: false },
   });
   return <li ref={setNodeRef} style={{ ...columnStyle(column), transform: CSS.Translate.toString(transform), transition }}
     className={cn(columnClass, isDragging && 'opacity-40')}>
@@ -181,10 +186,10 @@ function Column({ column, boardId, canEdit, onOpenCard }: {
     </div>
     <SortableContext items={column.cards} strategy={verticalListSortingStrategy}>
       <ul aria-label={`Карточки: ${column.name}`} className="-m-1 flex min-h-3 flex-col gap-2 overflow-y-auto p-1">
-        {column.cards.map((card) => <SortableCard key={card.id} card={card} canEdit={canEdit} onOpen={() => onOpenCard(card.id)} />)}
+        {column.cards.map((card) => <SortableCard key={card.id} card={card} canEdit={canEditCards} onOpen={() => onOpenCard(card.id)} />)}
       </ul>
     </SortableContext>
-    {canEdit && <AddCard boardId={boardId} columnId={column.id} columnName={column.name} />}
+    {canEditCards && <AddCard boardId={boardId} columnId={column.id} columnName={column.name} />}
   </li>;
 }
 
@@ -204,7 +209,7 @@ function cardColors(card: Card): CSSProperties | undefined {
 function CardFace({ card, className, ...props }: { card: Card } & ComponentProps<'button'>) {
   return <button type="button" style={cardColors(card)} {...props}
     className={cn('grid w-full gap-1.5 rounded-lg border bg-card p-3 text-left text-sm text-card-foreground shadow-xs transition-[border-color,box-shadow] outline-none select-none hover:border-foreground/30 focus-visible:ring-[3px] focus-visible:ring-ring/50', className)}>
-    <span className="leading-snug wrap-anywhere">{card.title}</span>
+    <span className="leading-snug wrap-anywhere">{card.name}</span>
     {card.description && <TextAlignStart className="size-4 opacity-60" aria-label="Есть описание" />}
   </button>;
 }

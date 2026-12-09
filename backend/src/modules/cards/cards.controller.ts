@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { NotFoundError, UnauthorizedError } from "@/utils/errors";
-import { CreateCardSchema, MoveCardSchema } from "./cards.schema";
+import { CreateCardSchema, MoveCardSchema, UpdateCardSchema } from "./cards.schema";
 import * as cardsService from "./cards.service";
 
 export async function createCardHandler(req: Request, res: Response) {
@@ -44,4 +44,41 @@ export async function moveCardHandler(req: Request, res: Response) {
         message: "Card moved successfully",
         data: card,
     });
+}
+
+export async function deleteCardHandler(req: Request, res: Response) {
+    const board = req.board;
+    if (!board) throw new NotFoundError("Board not found");
+
+    const cardId = z.uuid().parse(req.params.cardId);
+
+    const card = await cardsService.deleteCard({boardId: board.id, cardId});
+
+    if(!card) throw new NotFoundError("Card not found");
+
+    return res.status(200).json({
+        message: "Card deleted successfully",
+        data: card
+    })
+}
+
+export async function updateCardHandler(req: Request, res: Response) {
+    const board = req.board;
+    if (!board) throw new NotFoundError("Board not found");
+
+    const cardId = z.uuid().parse(req.params.cardId);
+    const input = UpdateCardSchema.parse(req.body);
+
+    const card = await cardsService.updateCard({
+        boardId: board.id,
+        cardId: cardId,
+        input
+    });
+
+    if(!card) throw new NotFoundError("Card not found");
+
+    return res.status(200).json({
+        message: "Card updated successfully",
+        data: card
+    })
 }

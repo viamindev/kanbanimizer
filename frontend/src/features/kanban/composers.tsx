@@ -25,9 +25,9 @@ export function AddCard({ boardId, columnId, columnName }: { boardId: string; co
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
-    const title = String(data.get('title')).trim();
-    if (!title || create.isPending) return;
-    create.mutate({ title, description: String(data.get('description')).trim() }, {
+    const name = String(data.get('name')).trim();
+    if (!name || create.isPending) return;
+    create.mutate({ name, description: String(data.get('description')).trim() }, {
       onSuccess: () => {
         form.reset();
         form.querySelector('textarea')?.focus();
@@ -38,7 +38,7 @@ export function AddCard({ boardId, columnId, columnName }: { boardId: string; co
   function keyDown(event: KeyboardEvent<HTMLFormElement>) {
     if (event.key === 'Escape') setOpen(false);
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && (event.target as HTMLElement).tagName === 'TEXTAREA'
-      && (event.target as HTMLTextAreaElement).name === 'title') {
+      && (event.target as HTMLTextAreaElement).name === 'name') {
       event.preventDefault();
       event.currentTarget.requestSubmit();
     }
@@ -52,7 +52,7 @@ export function AddCard({ boardId, columnId, columnName }: { boardId: string; co
   }
   return <form className="grid gap-2" onSubmit={submit} onKeyDown={keyDown}>
     <ErrorAlert error={create.error} />
-    <Textarea name="title" aria-label="Заголовок карточки" placeholder="Что нужно сделать?" required maxLength={200} rows={2} autoFocus
+    <Textarea name="name" aria-label="Название карточки" placeholder="Что нужно сделать?" required maxLength={200} rows={2} autoFocus
       className="min-h-0 resize-none bg-card dark:bg-card" />
     <Textarea name="description" aria-label="Описание карточки" placeholder="Описание (необязательно)" maxLength={10_000} rows={2}
       className="min-h-0 resize-none bg-card dark:bg-card" />

@@ -13,7 +13,7 @@ type CreateCardInput = {
     boardId: string,
     columnId: string,
     createdByUserId: string,
-    title: string,
+    name: string,
     description?: string | null,
     backgroundColor?: string,
     textColor?: string,
@@ -26,6 +26,20 @@ type MoveCardInput = {
     prevCardId?: string | null,
     nextCardId?: string | null,
 };
+
+type DeleteCardInput = {
+    boardId: string,
+    cardId: string
+}
+
+type UpdateCardInput = {
+    boardId: string,
+    cardId: string,
+    input: {
+        name?: string,
+        description?: string | null
+    }
+}
 
 async function assertColumnInBoard(tx: Tx, columnId: string, boardId: string) {
     const [column] = await tx
@@ -135,4 +149,50 @@ export async function moveCard({
 
         return rebalanced;
     });
+}
+
+export async function deleteCard({
+    boardId,
+    cardId
+}: DeleteCardInput) {
+    const boardColumns = db
+        .select({ id: columnsTable.id })
+        .from(columnsTable)
+        .where(eq(columnsTable.boardId, boardId));
+
+    const [deletedCard] = await db
+        .delete(cardsTable)
+        .where(
+            and(
+                eq(cardsTable.id, cardId),
+                inArray(cardsTable.columnId, boardColumns)
+            )
+        )
+        .returning();
+
+    return deletedCard;
+}
+
+export async function updateCard({
+    boardId,
+    cardId,
+    input
+}: UpdateCardInput) {
+    const boardColumn = db
+        .select({ id: columnsTable.id })
+        .from(columnsTable)
+        .where(eq(columnsTable.boardId, boardId));
+
+    const [updatedCard] = await db
+        .update(cardsTable)
+        .set(input)
+        .where(
+            and(
+                eq(cardsTable.id, cardId),
+                inArray(cardsTable.columnId, boardColumn)
+            )
+        )
+        .returning()
+    
+    return updatedCard;
 }

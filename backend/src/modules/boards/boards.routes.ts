@@ -5,8 +5,8 @@ import { requirePermission } from "@/middleware/permissions.middleware";
 import { requireSectionAccess } from "@/middleware/section.middleware";
 import { loadBoardContext, requireBoardPermission } from "@/middleware/board.middleware";
 import * as boardsController from "./boards.controller";
-import * as columnsController from "../columns/column.controller";
-import * as cardsController from "../cards/cards.controller";
+import columnsRouter from "../columns/columns.route";
+import cardsRouter from "../cards/cards.route";
 
 const router = Router();
 
@@ -18,41 +18,20 @@ router.use(
   requireSectionAccess,
 );
 
+router.use("/:boardId/columns", columnsRouter);
+router.use("/:boardId/cards", cardsRouter);
+
 router.get(
   "/:boardId/content",
   requirePermission("board:read"),
-  boardsController.getBoardContentHandler
-)
-
-router.post(
-  "/:boardId/columns",
-  requireBoardPermission("board:update"),
-  columnsController.createColumnHandler
-)
-
-router.post(
-  "/:boardId/columns/:columnId/move",
-  requireBoardPermission("board:update"),
-  columnsController.moveColumnHandler
-)
-
-router.post(
-  "/:boardId/columns/:columnId/cards",
-  requireBoardPermission("board:update"),
-  cardsController.createCardHandler
-)
-
-router.post(
-  "/:boardId/cards/:cardId/move",
-  requireBoardPermission("board:update"),
-  cardsController.moveCardHandler
-)
+  boardsController.getBoardContentHandler,
+);
 
 router.post(
   "/:boardId/move",
   requireBoardPermission("board:update"),
-  boardsController.moveBoardHandler
-)
+  boardsController.moveBoardHandler,
+);
 
 router.get(
   "/:boardId",

@@ -12,7 +12,7 @@ export const cardsTable = pgTable(
             .references(() => columnsTable.id, {
                 onDelete: "cascade"
             }),
-        title: text("name").default("Title").notNull(),
+        name: text("name").default("Title").notNull(),
         description: text("description").default("Description..."),
         createdByUserId: uuid("created_by_user_id")
             .notNull()

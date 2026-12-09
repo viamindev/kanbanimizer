@@ -31,7 +31,7 @@ export type Board = {
 export type Card = {
   id: string;
   columnId: string;
-  title: string;
+  name: string;
   description: string | null;
   position: number;
   backgroundColor: string;

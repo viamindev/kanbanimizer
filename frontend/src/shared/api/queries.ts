@@ -53,6 +53,8 @@ export function useAccess(project: Project | undefined) {
     isOwner,
     isPending: project === undefined || (!isOwner && members.isPending),
     canCreateBoard: isOwner || isMember,
+    /** Карточки на любой доске создают, двигают и удаляют владелец и участники. */
+    canEditCards: isOwner || isMember,
     /** Секцию или доску меняет владелец проекта либо её автор. */
     canEdit: (item: { createdByUserId: string } | undefined) =>
       isOwner || (isMember && item !== undefined && item.createdByUserId === me),

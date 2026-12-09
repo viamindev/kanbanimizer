@@ -22,6 +22,7 @@ export function BoardPage() {
   const project = useProject(section.data?.projectId);
   const access = useAccess(project.data);
   const canEdit = access.canEdit(board);
+  const canEditCards = access.canEditCards;
 
   // Ошибка фонового обновления не должна прятать уже открытую доску.
   if (content.error && !content.data) return <PageError error={content.error} retry={() => void content.refetch()} />;
@@ -34,12 +35,12 @@ export function BoardPage() {
       ]}
       actions={board && <>
         {board.isCompleted && <Badge variant="secondary" className="text-success max-sm:hidden"><CircleCheck /> Завершена</Badge>}
-        {!access.isPending && !canEdit && <Badge variant="outline"><Eye /> Только просмотр</Badge>}
+        {!access.isPending && !canEditCards && <Badge variant="outline"><Eye /> Только просмотр</Badge>}
         {canEdit && <><CompleteButton board={board} /><BoardMenu board={board} /></>}
       </>} />
     {board?.description && <p className="line-clamp-2 shrink-0 px-4 pt-3 text-sm wrap-anywhere text-muted-foreground">{board.description}</p>}
     {content.data
-      ? <Kanban key={boardId} content={content.data} canEdit={canEdit} />
+      ? <Kanban key={boardId} content={content.data} canEdit={canEdit} canEditCards={canEditCards} />
       : <div className="flex gap-3 overflow-hidden p-4" role="status" aria-label="Загрузка доски">
         <Skeleton className="h-80 w-72 shrink-0" /><Skeleton className="h-56 w-72 shrink-0" /><Skeleton className="h-64 w-72 shrink-0" />
       </div>}

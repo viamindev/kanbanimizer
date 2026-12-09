@@ -245,19 +245,20 @@ export async function getBoardById({ boardId, sectionId }: GetBoardByIdInput) {
 }
 
 export async function getBoardContent(boardId: string) {
-    const columns = await db
-        .select()
-        .from(columnsTable)
-        .where(eq(columnsTable.boardId, boardId))
-        .orderBy(asc(columnsTable.position))
+    
+    const [columns, rows] = await Promise.all([
+        db.select()
+            .from(columnsTable)
+            .where(eq(columnsTable.boardId, boardId))
+            .orderBy(asc(columnsTable.position), asc(columnsTable.id)),
+        db.select({ card: cardsTable })
+            .from(cardsTable)
+            .innerJoin(columnsTable, eq(columnsTable.id, cardsTable.columnId))
+            .where(eq(columnsTable.boardId, boardId))
+            .orderBy(asc(cardsTable.position), asc(cardsTable.id)),
+    ]);
 
-    if (columns.length === 0) return [];
-
-    const boardCards = await db
-        .select()
-        .from(cardsTable)
-        .where(inArray(cardsTable.columnId, columns.map((c) => c.id)))
-        .orderBy(asc(cardsTable.position));
+    const boardCards = rows.map((row) => row.card);
 
     const byColumn = new Map<string, typeof boardCards>();
 
