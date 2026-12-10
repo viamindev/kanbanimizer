@@ -11,6 +11,7 @@ import type { BoardContent, Card, ColumnWithCards } from '@/shared/api/types';
 import { plural } from '@/shared/lib/plural';
 import { Button } from '@/shared/ui/button';
 import { AssigneeStack } from './assignees';
+import { DEFAULT_CARD_COLOR } from './card-colors';
 import { CardDialog } from './CardDialog';
 import { AddCard, AddColumn } from './composers';
 import { dndAccessibility, useDndSensors } from './dnd';
@@ -143,6 +144,7 @@ export function Kanban({ content, canEdit, canEditCards }: { content: BoardConte
       onClose={() => setOpenCardId(null)}
       onUpdate={moves.update}
       onAssign={(cardId, join) => void moves.assign(content.columns, cardId, join)}
+      onColor={(cardId, color) => void moves.color(content.columns, cardId, color)}
       onDelete={moves.remove}
       onMove={(cardId, columnId) => {
         const target = content.columns.find((column) => column.id === columnId);
@@ -204,7 +206,7 @@ function SortableCard({ card, canEdit, onOpen }: { card: Card; canEdit: boolean;
 
 /** Стандартные белый фон и чёрный текст из БД подстраиваем под тему, заданные вручную — оставляем. */
 function cardColors(card: Card): CSSProperties | undefined {
-  const isDefault = card.backgroundColor.toUpperCase() === '#FFFFFF' && card.textColor === '#000000';
+  const isDefault = card.backgroundColor.toUpperCase() === DEFAULT_CARD_COLOR && card.textColor === '#000000';
   return isDefault ? undefined : { backgroundColor: card.backgroundColor, color: card.textColor };
 }
 

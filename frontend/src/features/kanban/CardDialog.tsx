@@ -10,6 +10,7 @@ import { ErrorAlert } from '@/shared/ui/page';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { Textarea } from '@/shared/ui/textarea';
 import { AssigneeList } from './assignees';
+import { cardPalette } from './card-colors';
 import type { CardChanges } from './moves';
 
 type Props = {
@@ -20,6 +21,7 @@ type Props = {
   onMove: (cardId: string, columnId: string) => void;
   onUpdate: (cardId: string, changes: CardChanges) => Promise<unknown>;
   onAssign: (cardId: string, join: boolean) => void;
+  onColor: (cardId: string, color: string) => void;
   onDelete: (cardId: string) => Promise<unknown>;
 };
 
@@ -35,7 +37,7 @@ export function CardDialog({ card, onClose, ...props }: Props) {
   </Dialog>;
 }
 
-function CardBody({ card, columns, canEdit, onMove, onUpdate, onAssign, onDelete }: Omit<Props, 'card' | 'onClose'> & { card: Card }) {
+function CardBody({ card, columns, canEdit, onMove, onUpdate, onAssign, onColor, onDelete }: Omit<Props, 'card' | 'onClose'> & { card: Card }) {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -118,6 +120,17 @@ function CardBody({ card, columns, canEdit, onMove, onUpdate, onAssign, onDelete
       </div>
       <AssigneeList assignees={card.assignees} meId={meId} />
     </div>
+    {canEdit && <fieldset className="grid gap-2">
+      <legend className="mb-2 text-sm font-medium">Цвет</legend>
+      <div className="flex flex-wrap gap-1">
+        {cardPalette.map(({ value, name }) => <label key={value} title={name}
+          className="grid size-8 cursor-pointer place-items-center rounded-full border-2 border-transparent has-checked:border-foreground has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50">
+          <input className="sr-only" type="radio" name="card-color" value={value} aria-label={name}
+            checked={card.backgroundColor.toUpperCase() === value} onChange={() => onColor(card.id, value)} />
+          <span className="size-5.5 rounded-full ring-1 ring-black/15" style={{ backgroundColor: value }} />
+        </label>)}
+      </div>
+    </fieldset>}
     <div className="grid gap-2 text-sm">
       <h3 className="font-medium">Описание</h3>
       {card.description

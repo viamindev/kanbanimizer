@@ -90,6 +90,14 @@ export function useKanbanMoves(boardId: string) {
       }));
       await apply(next, `/cards/${cardId}/assign`, undefined, join ? 'POST' : 'DELETE');
     },
+    /** Цвет фона карточки. Кэш меняем сразу, при ошибке откатываем. */
+    async color(columns: ColumnWithCards[], cardId: string, backgroundColor: string) {
+      const next = columns.map((column) => ({
+        ...column,
+        cards: column.cards.map((card) => card.id === cardId ? { ...card, backgroundColor } : card),
+      }));
+      await apply(next, `/cards/${cardId}`, { backgroundColor }, 'PATCH');
+    },
     async card(columns: ColumnWithCards[], cardId: string, columnId: string, index: number) {
       const source = findColumn(columns, cardId);
       const target = findColumn(columns, columnId);

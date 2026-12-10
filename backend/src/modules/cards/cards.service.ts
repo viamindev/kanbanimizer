@@ -38,7 +38,8 @@ type UpdateCardInput = {
     cardId: string,
     input: {
         name?: string,
-        description?: string | null
+        description?: string | null,
+        backgroundColor?: string
     }
 }
 
@@ -55,6 +56,16 @@ async function assertColumnInBoard(tx: Tx, columnId: string, boardId: string) {
         .where(and(eq(columnsTable.id, columnId), eq(columnsTable.boardId, boardId)));
 
     if (!column) throw new NotFoundError("Column not found");
+}
+
+async function assertCardInBoard(boardId: string, cardId: string) {
+    const [card] = await db
+        .select({ id: cardsTable.id })
+        .from(cardsTable)
+        .innerJoin(columnsTable, eq(columnsTable.id, cardsTable.columnId))
+        .where(and(eq(cardsTable.id, cardId), eq(columnsTable.boardId, boardId)));
+
+    if (!card) throw new NotFoundError("Card not found");
 }
 
 export async function createCard({ boardId, columnId, ...input }: CreateCardInput) {
@@ -185,19 +196,13 @@ export async function updateCard({
     cardId,
     input
 }: UpdateCardInput) {
-    const boardColumn = db
-        .select({ id: columnsTable.id })
-        .from(columnsTable)
-        .where(eq(columnsTable.boardId, boardId));
+    await assertCardInBoard(boardId, cardId);
 
     const [updatedCard] = await db
         .update(cardsTable)
         .set(input)
         .where(
-            and(
-                eq(cardsTable.id, cardId),
-                inArray(cardsTable.columnId, boardColumn)
-            )
+            eq(cardsTable.id, cardId),
         )
         .returning()
 
@@ -209,13 +214,7 @@ export async function assignUser({
     cardId,
     userId
 }: AssignUserInput) {
-    const [card] = await db
-        .select({ id: cardsTable.id })
-        .from(cardsTable)
-        .innerJoin(columnsTable, eq(columnsTable.id, cardsTable.columnId))
-        .where(and(eq(cardsTable.id, cardId), eq(columnsTable.boardId, boardId)));
-
-    if (!card) throw new NotFoundError("Card not found");
+    await assertCardInBoard(boardId, cardId);
 
     await db
         .insert(cardMembersTable)
@@ -230,13 +229,7 @@ export async function unassignUser({
     cardId,
     userId
 }: AssignUserInput) {
-    const [card] = await db
-        .select({ id: cardsTable.id })
-        .from(cardsTable)
-        .innerJoin(columnsTable, eq(columnsTable.id, cardsTable.columnId))
-        .where(and(eq(cardsTable.id, cardId), eq(columnsTable.boardId, boardId)));
-
-    if (!card) throw new NotFoundError("Card not found");
+    await assertCardInBoard(boardId, cardId);
 
     await db
         .delete(cardMembersTable)

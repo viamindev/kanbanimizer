@@ -4,6 +4,7 @@ import { NotFoundError, UnauthorizedError } from "@/utils/errors";
 import { CreateCardSchema, MoveCardSchema, UpdateCardSchema } from "./cards.schema";
 import * as cardsService from "./cards.service";
 
+
 export async function createCardHandler(req: Request, res: Response) {
     const userId = req.user?.id;
     if (!userId) throw new UnauthorizedError();

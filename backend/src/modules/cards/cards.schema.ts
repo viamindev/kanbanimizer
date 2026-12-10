@@ -12,6 +12,7 @@ export const CreateCardSchema = z.object({
 export const UpdateCardSchema = z.object({
     name: z.string().trim().min(1).max(200).optional(),
     description: z.string().trim().max(10_000).nullish(),
+    backgroundColor: hexColor.optional(),
 }).refine((input) => Object.values(input).some((v) => v !== undefined), {
     message: "At least one field must be provided",
 });
